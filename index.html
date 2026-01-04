@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AI Nutri-Sim</title>
+    
+    <!-- 1. Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            important: '#tistory-nutri-root', // Scopes styles to our container to override Tistory skin
+            corePlugins: {
+                preflight: false, // Disables global reset to protect Tistory blog styles
+            },
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Pretendard', '-apple-system', 'BlinkMacSystemFont', 'system-ui', 'Roboto', 'Helvetica Neue', 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- 2. Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Pretendard:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- 3. Styles for Reset & Animation -->
+    <style>
+        /* CSS Reset specifically for the app container because preflight is disabled */
+        #tistory-nutri-root {
+            font-family: 'Pretendard', sans-serif;
+            line-height: 1.5;
+            -webkit-font-smoothing: antialiased;
+            color: #1f2937;
+        }
+        #tistory-nutri-root * {
+            box-sizing: border-box;
+            border-width: 0;
+            border-style: solid;
+            border-color: #e5e7eb;
+        }
+        #tistory-nutri-root button {
+            cursor: pointer;
+            background-color: transparent;
+            background-image: none;
+        }
+        
+        /* Animations */
+        @keyframes nutri-spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        .animate-nutri-spin {
+            animation: nutri-spin 1s linear infinite;
+        }
+        @keyframes nutri-fade-in {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-nutri-fade {
+            animation: nutri-fade-in 0.5s ease-out forwards;
+        }
+        @keyframes nutri-progress {
+            0% { transform: scaleX(0); }
+            100% { transform: scaleX(1); }
+        }
+        .animate-nutri-progress {
+            animation: nutri-progress 1.5s ease-in-out;
+        }
+    </style>
+
+    <!-- 4. Import Map for React & Icons -->
+    <script type="importmap">
+{
+  "imports": {
+    "react": "https://esm.sh/react@18.2.0",
+    "react-dom/client": "https://esm.sh/react-dom@18.2.0/client",
+    "lucide-react": "https://esm.sh/lucide-react@0.300.0",
+    "react/": "https://esm.sh/react@^19.2.3/"
+  }
+}
+</script>
+
+    <!-- 5. Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body>
+
+<!-- Root Container -->
+<div id="tistory-nutri-root" class="w-full max-w-2xl mx-auto my-10"></div>
+
+<!-- Application Logic -->
+<script type="text/babel" data-type="module">
+    import React, { useState } from 'react';
+    import ReactDOM from 'react-dom/client';
+    import { 
+        Zap, Eye, Activity, Brain, Sparkles, Shield, Bone,
+        Utensils, AlertCircle, Dumbbell, Coffee, Sun, Moon,
+        CheckCircle2, AlertTriangle, Info, Search, X, Check
+    } from 'lucide-react';
+
+    // --- 1. CONSTANTS & DB ---
+    const APP_CONSTANTS = {
+        TITLE: "AI 맞춤 영양제 분석기",
+        SUBTITLE: "라이프스타일과 건강 데이터를 분석하여 최적의 영양 설계를 제공합니다.",
+    };
+
+    const LOGIC_DB = {
+        concerns: {
+            energy: {
+                title: "비타민 B 컴플렉스 & 마그네슘",
+                desc: "에너지 대사의 핵심인 활성형 비타민 B군과 신경 안정 및 에너지 이용을 돕는 마그네슘의 조합입니다.",
+                reason: "만성 피로는 세포 내 미토콘드리아 기능 저하가 원인인 경우가 많습니다.",
+                keyword: "활성비타민B 컴플렉스",
+                timing: "아침 식후 (위장 장애 방지 및 에너지 부스팅)",
+                synergy: "통곡물, 바나나 (비타민 B군 흡수 보조)",
+                caution: "저녁 늦게 섭취 시 수면 방해 가능성 있음",
+            },
+            vision: {
+                title: "루테인 지아잔틴 & 오메가-3",
+                desc: "황반 밀도를 채워주는 루테인/지아잔틴과 안구 건조를 막는 rTG 오메가-3의 시너지 조합입니다.",
+                reason: "디지털 기기 사용으로 인한 블루라이트 손상과 지질층 붕괴를 동시에 케어해야 합니다.",
+                keyword: "루테인 지아잔틴 오메가3",
+                timing: "점심 또는 저녁 식사 직후 (지용성이라 기름진 음식과 함께)",
+                synergy: "당근, 시금치 볶음 (비타민 A 흡수 증대)",
+                caution: "흡연자는 루테인 고용량 장기 섭취 시 주의 필요",
+            },
+            gut: {
+                title: "신바이오틱스 (유산균+먹이)",
+                desc: "장내 유익균을 투입하고 증식시키는 4세대 포스트바이오틱스 또는 신바이오틱스 제품입니다.",
+                reason: "단순 투입보다 장내 생착률을 높이는 것이 가스와 더부룩함 해결의 열쇠입니다.",
+                keyword: "낙산균 포스트바이오틱스",
+                timing: "기상 직후 공복 (물 한 컵과 함께)",
+                synergy: "식이섬유가 풍부한 사과, 브로콜리",
+                caution: "항생제 복용 시 최소 2시간 간격 유지",
+            },
+            stress: {
+                title: "L-테아닌 & 홍경천 추출물",
+                desc: "알파파 발생을 유도하여 긴장을 완화하는 테아닌과 스트레스 호르몬(코르티솔)을 조절하는 홍경천입니다.",
+                reason: "교감신경의 과도한 흥분을 가라앉히고 부신 피로를 회복시켜야 합니다.",
+                keyword: "테아닌 홍경천 마그네슘",
+                timing: "스트레스가 많은 오후 2~3시 또는 취침 1시간 전",
+                synergy: "따뜻한 허브티 (캐모마일)",
+                caution: "카페인과 함께 섭취 시 테아닌 효과 반감",
+            },
+            skin: {
+                title: "저분자 콜라겐 펩타이드 & 비타민 C",
+                desc: "피부 진피층을 구성하는 콜라겐과 합성을 돕는 비타민 C의 필수 조합입니다.",
+                reason: "나이가 들수록 체내 합성이 급격히 줄어들어 외부 보충이 필수적입니다.",
+                keyword: "저분자 피쉬콜라겐 비타민C",
+                timing: "저녁 식후 또는 취침 전 (피부 재생 시간)",
+                synergy: "히알루론산, 엘라스틴 (피부 구성 3대 요소)",
+                caution: "단순 단백질 파우더가 아닌 '식약처 인증' 기능성 원료 확인 필수",
+            },
+            immunity: {
+                title: "아연 & 비타민 D3",
+                desc: "정상적인 면역 세포 분열을 돕는 아연과 면역 체계를 조절하는 비타민 D의 조합입니다.",
+                reason: "현대인의 90%가 부족한 비타민 D는 면역력의 기본 방어선입니다.",
+                keyword: "아연 비타민D",
+                timing: "점심 식사 후",
+                synergy: "기름진 식사 (비타민 D 흡수율 증가)",
+                caution: "아연 공복 섭취 시 심한 메스꺼움 유발 가능",
+            },
+            bone: {
+                title: "칼슘 & 마그네슘 & 비타민 D",
+                desc: "뼈 건강의 기본인 칼마디(칼슘, 마그네슘, 비타민D) 복합제입니다.",
+                reason: "단일 칼슘 섭취는 석회화를 유발할 수 있어 마그네슘과의 2:1 비율이 중요합니다.",
+                keyword: "칼슘 마그네슘 비타민D",
+                timing: "저녁 식후 (뼈 재형성 도움 및 숙면)",
+                synergy: "비타민 K2 (칼슘을 뼈로 이동시킴)",
+                caution: "철분제와 동시 섭취 시 흡수 경쟁 발생 (시간차 두기)",
+            }
+        },
+        diets: {
+            instant: {
+                supplement: "항산화 복합제 (코큐텐/셀레늄)",
+                reason: "가공식품 섭취로 인한 산화 스트레스와 체내 염증 수치를 낮춰야 합니다."
+            },
+            meat: {
+                supplement: "식이섬유 & 소화 효소",
+                reason: "동물성 단백질 분해를 돕고 장내 부패를 막기 위해 효소와 섬유질이 필요합니다."
+            },
+            veggie: {
+                supplement: "비타민 B12 & 철분",
+                reason: "식물성 식단에서 결핍되기 쉬운 혈액 생성 및 신경계 필수 영양소입니다."
+            },
+            irregular: {
+                supplement: "고함량 멀티비타민 미네랄",
+                reason: "불규칙한 식사로 인해 영양 밸런스를 전체적으로 메워주는 베이스가 필요합니다."
+            },
+            balanced: {
+                supplement: "오메가-3 (유지용)",
+                reason: "식단이 좋다면 혈행 개선을 위한 기본 오메가-3만 추가해도 충분합니다."
+            }
+        },
+        activities: {
+            sedentary: {
+                tip: "햇빛 노출이 부족하므로 비타민 D 수치 관리가 필수적입니다.",
+                supplement: "비타민 D 2000IU 이상"
+            },
+            light: {
+                tip: "현재 활동량을 유지하며, 수분 섭취를 체중 30kg당 1L로 맞춰주세요."
+            },
+            heavy: {
+                tip: "땀으로 배출되는 전해질과 근육 회복을 위한 아미노산 보충이 필요합니다.",
+                supplement: "BCAA & 아르기닌"
+            }
+        }
+    };
+
+    // --- 2. COMPONENTS ---
+
+    const Icon = ({ name, className = "", size = 24 }) => {
+        const icons = {
+            energy: <Zap size={size} className={className} />,
+            vision: <Eye size={size} className={className} />,
+            gut: <Activity size={size} className={className} />,
+            stress: <Brain size={size} className={className} />,
+            skin: <Sparkles size={size} className={className} />,
+            immunity: <Shield size={size} className={className} />,
+            bone: <Bone size={size} className={className} />,
+            instant: <Utensils size={size} className={className} />,
+            meat: <Utensils size={size} className={className} />,
+            veggie: <Utensils size={size} className={className} />,
+            irregular: <AlertCircle size={size} className={className} />,
+            balanced: <CheckCircle2 size={size} className={className} />,
+            sedentary: <Coffee size={size} className={className} />,
+            light: <Sun size={size} className={className} />,
+            heavy: <Dumbbell size={size} className={className} />,
+            moon: <Moon size={size} className={className} />,
+            warning: <AlertTriangle size={size} className={className} />,
+            info: <Info size={size} className={className} />,
+            check: <Check size={size} className={className} />,
+            sparkles: <Sparkles size={size} className={className} />,
+            search: <Search size={size} className={className} />
+        };
+        return icons[name] || <Info size={size} className={className} />;
+    };
+
+    const InputSection = ({ userInput, onChange, onAnalyze }) => {
+        const concerns = [
+            { value: 'energy', label: '만성 피로', icon: 'energy' },
+            { value: 'vision', label: '눈 건조/침침', icon: 'vision' },
+            { value: 'gut', label: '소화/장 건강', icon: 'gut' },
+            { value: 'stress', label: '스트레스/수면', icon: 'stress' },
+            { value: 'skin', label: '피부/노화', icon: 'skin' },
+            { value: 'immunity', label: '면역력 저하', icon: 'immunity' },
+            { value: 'bone', label: '관절/뼈', icon: 'bone' },
+        ];
+
+        const diets = [
+            { value: 'instant', label: '인스턴트/배달' },
+            { value: 'meat', label: '육류 위주' },
+            { value: 'veggie', label: '채식 위주' },
+            { value: 'irregular', label: '불규칙/결식' },
+            { value: 'balanced', label: '균형 잡힌 식사' },
+        ];
+
+        const activities = [
+            { value: 'sedentary', label: '거의 없음 (좌식)' },
+            { value: 'light', label: '가벼운 운동 (주1-2)' },
+            { value: 'heavy', label: '고강도 운동 (주3+)' },
+        ];
+
+        return (
+            <div className="space-y-8 animate-nutri-fade">
+                {/* Q1 */}
+                <section>
+                    <h3 className="text-lg font-bold text-gray-800 mb-4 flex items-center">
+                        <span className="bg-blue-100 text-blue-600 rounded-full w-8 h-8 flex items-center justify-center mr-3 text-sm font-extrabold">1</span>
+                        가장 큰 건강 고민은?
+                    </h3>
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                        {concerns.map((item) => (
+                            <button
+                                key={item.value}
+                                onClick={() => onChange('concern', item.value)}
+                                className={`p-4 rounded-xl border-2 transition-all duration-200 flex flex-col items-center justify-center gap-2 text-center h-28
+                                    ${userInput.concern === item.value 
+                                    ? 'border-blue-600 bg-blue-50 text-blue-700 shadow-md transform scale-[1.02]' 
+                                    : 'border-gray-200 bg-white text-gray-600 hover:border-blue-300 hover:bg-gray-50'
+                                    }`}
+                            >
+                                <div className={userInput.concern === item.value ? 'text-blue-600' : 'text-gray-400'}>
+                                    <Icon name={item.icon} size={24} />
+                                </div>
+                                <span className="text-sm font-semibold">{item.label}</span>
+                            </button>
+                        ))}
+                    </div>
+                </section>
+
+                {/* Q2 */}
+                <section>
+                    <h3 className="text-lg font-bold text-gray-800 mb-4 flex items-center">
+                        <span className="bg-blue-100 text-blue-600 rounded-full w-8 h-8 flex items-center justify-center mr-3 text-sm font-extrabold">2</span>
+                        평소 식습관은?
+                    </h3>
+                    <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                        {diets.map((item) => (
+                            <button
+                                key={item.value}
+                                onClick={() => onChange('diet', item.value)}
+                                className={`p-3 rounded-xl border-2 transition-all duration-200 text-sm font-medium
+                                    ${userInput.diet === item.value 
+                                    ? 'border-blue-600 bg-blue-50 text-blue-700 shadow-sm' 
+                                    : 'border-gray-200 bg-white text-gray-600 hover:border-blue-300'
+                                    }`}
+                            >
+                                {item.label}
+                            </button>
+                        ))}
+                    </div>
+                </section>
+
+                {/* Q3 */}
+                <section>
+                    <h3 className="text-lg font-bold text-gray-800 mb-4 flex items-center">
+                        <span className="bg-blue-100 text-blue-600 rounded-full w-8 h-8 flex items-center justify-center mr-3 text-sm font-extrabold">3</span>
+                        활동량은?
+                    </h3>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                        {activities.map((item) => (
+                            <button
+                                key={item.value}
+                                onClick={() => onChange('activity', item.value)}
+                                className={`p-3 rounded-xl border-2 transition-all duration-200 text-sm font-medium
+                                    ${userInput.activity === item.value 
+                                    ? 'border-blue-600 bg-blue-50 text-blue-700 shadow-sm' 
+                                    : 'border-gray-200 bg-white text-gray-600 hover:border-blue-300'
+                                    }`}
+                            >
+                                {item.label}
+                            </button>
+                        ))}
+                    </div>
+                </section>
+
+                <div className="pt-4">
+                    <button
+                        onClick={onAnalyze}
+                        className="w-full bg-gradient-to-r from-blue-600 to-indigo-700 hover:from-blue-700 hover:to-indigo-800 text-white text-lg font-bold py-4 rounded-2xl shadow-lg shadow-blue-200 transition-all transform hover:-translate-y-1 active:scale-[0.98] flex items-center justify-center gap-2"
+                    >
+                        <Icon name="sparkles" size={20} /> AI 맞춤 분석하기
+                    </button>
+                </div>
+            </div>
+        );
+    };
+
+    const ResultView = ({ result, userInput, onReset }) => {
+        const handleShare = async () => {
+            const text = `[AI 맞춤 영양 분석]\n추천: ${result.core.name}\n팁: ${result.activity.tip}`;
+            try {
+                await navigator.clipboard.writeText(text);
+                alert('결과가 복사되었습니다!');
+            } catch (err) {
+                const textArea = document.createElement("textarea");
+                textArea.value = text;
+                document.body.appendChild(textArea);
+                textArea.select();
+                document.execCommand('copy');
+                document.body.removeChild(textArea);
+                alert('결과가 복사되었습니다!');
+            }
+        };
+
+        const shopLink = `https://search.shopping.naver.com/search/all?query=${encodeURIComponent(result.keyword)}`;
+
+        return (
+            <div className="space-y-6 animate-nutri-fade">
+                {/* Hero Card */}
+                <div className="bg-gradient-to-br from-indigo-600 to-blue-600 rounded-3xl p-6 md:p-8 text-white shadow-xl shadow-blue-200 relative overflow-hidden">
+                    <div className="absolute top-0 right-0 w-48 h-48 bg-white opacity-10 rounded-full -mr-10 -mt-10 blur-3xl"></div>
+                    <div className="relative z-10">
+                        <div className="flex items-center gap-2 mb-3 text-blue-100 text-xs font-bold uppercase tracking-wider">
+                            <Icon name="sparkles" size={14} />
+                            AI Solution
+                        </div>
+                        <h2 className="text-2xl md:text-3xl font-extrabold mb-3 leading-tight">
+                            <span className="text-yellow-300 block mb-1">{result.core.name}</span>
+                        </h2>
+                        <p className="text-blue-50 text-base leading-relaxed opacity-90 mb-5">
+                            {result.core.description}
+                        </p>
+                        <div className="bg-white/10 backdrop-blur-md rounded-xl p-3 border border-white/20">
+                            <div className="flex items-start gap-2">
+                                <Icon name="info" className="text-blue-200 mt-0.5 shrink-0" size={16} />
+                                <p className="text-xs md:text-sm font-medium text-white/90">
+                                    {result.core.reason}
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {/* Info Cards */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {/* Diet */}
+                    <div className="bg-white rounded-2xl p-5 border border-gray-100 shadow-md shadow-gray-100">
+                        <div className="flex items-center gap-2 mb-3">
+                            <div className="p-1.5 bg-green-100 text-green-600 rounded-lg">
+                                <Icon name="veggie" size={18} />
+                            </div>
+                            <h4 className="font-bold text-gray-800 text-sm">식단 분석</h4>
+                        </div>
+                        {result.dietary ? (
+                            <div>
+                                <p className="text-green-700 font-bold text-sm mb-1">{result.dietary.name}</p>
+                                <p className="text-xs text-gray-500 leading-relaxed">{result.dietary.reason}</p>
+                            </div>
+                        ) : (
+                            <p className="text-xs text-gray-500">현재 식단은 양호합니다.</p>
+                        )}
+                    </div>
+
+                    {/* Activity */}
+                    <div className="bg-white rounded-2xl p-5 border border-gray-100 shadow-md shadow-gray-100">
+                        <div className="flex items-center gap-2 mb-3">
+                            <div className="p-1.5 bg-orange-100 text-orange-600 rounded-lg">
+                                <Icon name={userInput.activity === 'sedentary' ? 'sedentary' : userInput.activity === 'heavy' ? 'heavy' : 'light'} size={18} />
+                            </div>
+                            <h4 className="font-bold text-gray-800 text-sm">생활 코칭</h4>
+                        </div>
+                        <p className="text-xs text-gray-600 leading-relaxed mb-2">{result.activity.tip}</p>
+                        {result.activity.supplement && (
+                            <p className="text-xs font-bold text-orange-600 flex items-center gap-1">
+                                <Icon name="check" size={12} /> 추가: {result.activity.supplement}
+                            </p>
+                        )}
+                    </div>
+                </div>
+
+                {/* Practical Tips */}
+                <div className="bg-slate-50 rounded-2xl p-5 border border-slate-200">
+                    <h4 className="font-bold text-gray-800 mb-4 flex items-center gap-2 text-sm">
+                        <Icon name="check" size={16} className="text-slate-600" />
+                        섭취 가이드
+                    </h4>
+                    <div className="space-y-3">
+                        <div className="flex gap-3 items-start">
+                            <span className="text-[10px] font-bold text-slate-500 uppercase w-12 pt-1">Timing</span>
+                            <p className="text-xs md:text-sm text-slate-700 flex-1 font-medium">{result.tips.timing}</p>
+                        </div>
+                        <div className="flex gap-3 items-start">
+                            <span className="text-[10px] font-bold text-blue-500 uppercase w-12 pt-1">With</span>
+                            <p className="text-xs md:text-sm text-slate-700 flex-1">{result.tips.synergy}</p>
+                        </div>
+                        <div className="flex gap-3 items-start">
+                            <span className="text-[10px] font-bold text-red-500 uppercase w-12 pt-1">Avoid</span>
+                            <p className="text-xs md:text-sm text-slate-700 flex-1">{result.tips.caution}</p>
+                        </div>
+                    </div>
+                </div>
+
+                {/* Actions */}
+                <div className="flex flex-col gap-3">
+                    <a 
+                        href={shopLink}
+                        target="_blank" 
+                        rel="noopener noreferrer"
+                        className="w-full bg-yellow-400 hover:bg-yellow-500 text-yellow-950 text-center py-4 rounded-xl font-bold transition-colors flex items-center justify-center gap-2"
+                    >
+                        <Icon name="search" size={18} /> 최저가 검색하기
+                    </a>
+                    <div className="flex gap-3">
+                         <button 
+                            onClick={handleShare}
+                            className="flex-1 bg-white hover:bg-gray-50 border border-gray-300 text-gray-700 py-3 rounded-xl font-bold text-sm"
+                        >
+                            결과 공유
+                        </button>
+                        <button 
+                            onClick={onReset}
+                            className="flex-1 bg-white hover:bg-gray-50 border border-gray-300 text-gray-700 py-3 rounded-xl font-bold text-sm"
+                        >
+                            다시 하기
+                        </button>
+                    </div>
+                </div>
+            </div>
+        );
+    };
+
+    // --- 3. MAIN APP ---
+    
+    const App = () => {
+        const [step, setStep] = useState('input');
+        const [userInput, setUserInput] = useState({
+            concern: 'energy',
+            diet: 'irregular',
+            activity: 'sedentary',
+        });
+        const [recommendation, setRecommendation] = useState(null);
+
+        const handleInputChange = (field, value) => {
+            setUserInput(prev => ({ ...prev, [field]: value }));
+        };
+
+        const generateRecommendation = () => {
+            setStep('analyzing');
+            
+            // Artificial delay for UX
+            setTimeout(() => {
+                const concernData = LOGIC_DB.concerns[userInput.concern];
+                const dietData = LOGIC_DB.diets[userInput.diet];
+                const activityData = LOGIC_DB.activities[userInput.activity];
+
+                const result = {
+                    core: {
+                        name: concernData.title,
+                        description: concernData.desc,
+                        reason: concernData.reason,
+                    },
+                    dietary: userInput.diet !== 'balanced' ? {
+                        name: dietData.supplement,
+                        reason: dietData.reason,
+                    } : null,
+                    activity: {
+                        tip: activityData.tip,
+                        supplement: activityData.supplement,
+                    },
+                    tips: {
+                        timing: concernData.timing,
+                        synergy: concernData.synergy,
+                        caution: concernData.caution,
+                    },
+                    keyword: concernData.keyword,
+                };
+
+                setRecommendation(result);
+                setStep('result');
+            }, 1800);
+        };
+
+        return (
+            <div className="bg-white rounded-[24px] shadow-xl border border-gray-100 overflow-hidden relative min-h-[500px]">
+                {/* App Header */}
+                <div className="bg-white pt-8 pb-4 px-6 text-center border-b border-gray-50">
+                    <h1 className="text-xl md:text-2xl font-extrabold text-slate-800 mb-2 flex items-center justify-center gap-2">
+                        <Icon name="brain" className="text-blue-600" size={24} /> 
+                        {APP_CONSTANTS.TITLE}
+                    </h1>
+                    <p className="text-slate-500 text-xs md:text-sm">
+                        {APP_CONSTANTS.SUBTITLE}
+                    </p>
+                </div>
+
+                <div className="p-6 pb-10">
+                    {step === 'input' && (
+                        <InputSection 
+                            userInput={userInput} 
+                            onChange={handleInputChange} 
+                            onAnalyze={generateRecommendation} 
+                        />
+                    )}
+
+                    {step === 'analyzing' && (
+                        <div className="absolute inset-0 bg-white z-20 flex flex-col items-center justify-center p-8 text-center animate-nutri-fade">
+                            <div className="w-16 h-16 border-4 border-blue-100 border-t-blue-600 rounded-full animate-nutri-spin mb-6"></div>
+                            <h3 className="text-lg font-bold text-slate-800 mb-2">분석 중입니다...</h3>
+                            <p className="text-slate-500 text-sm mb-8">라이프스타일 데이터를 대조하고 있습니다.</p>
+                            <div className="h-1.5 bg-slate-100 rounded-full w-48 overflow-hidden">
+                                <div className="h-full bg-blue-600 rounded-full animate-nutri-progress w-full origin-left"></div>
+                            </div>
+                        </div>
+                    )}
+
+                    {step === 'result' && recommendation && (
+                        <ResultView 
+                            result={recommendation} 
+                            userInput={userInput}
+                            onReset={() => {
+                                setStep('input');
+                                setRecommendation(null);
+                            }} 
+                        />
+                    )}
+                </div>
+            </div>
+        );
+    };
+
+    // --- 4. RENDER ---
+    const root = ReactDOM.createRoot(document.getElementById('tistory-nutri-root'));
+    root.render(<App />);
+</script>
+
+</body>
+</html>

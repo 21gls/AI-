@@ -1,0 +1,5 @@
+{
+  "name": "AI 맞춤 영양제 분석기",
+  "description": "A personalized supplement simulator that analyzes lifestyle, diet, and health concerns to provide a comprehensive nutritional strategy.",
+  "requestFramePermissions": []
+}
